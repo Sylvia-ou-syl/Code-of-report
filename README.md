@@ -11,6 +11,9 @@ rent_to_income = regional Class B estimated monthly rent / district median month
 Because district-level private residential rent is not directly available, the code uses the
 district's broad region rent proxy: Hong Kong Island, Kowloon, or New Territories.
 
+The model feature set excludes the variables used to construct the target, including district
+`median_income`, regional Class B rent, regional rent per square metre, and rental-index fields.
+
 ## Setup in VSCode
 
 Open this folder in VSCode:

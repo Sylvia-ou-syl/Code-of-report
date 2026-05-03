@@ -107,7 +107,6 @@ REGION_COLS = {
 
 MODEL_FEATURES = [
     "region",
-    "median_income",
     "active_median_income",
     "population_density",
     "public_housing_share",
@@ -120,8 +119,21 @@ MODEL_FEATURES = [
     "est_travel_time_min",
     "light_public_housing_units",
     "price_per_m2",
-    "rental_index_all_classes",
 ]
+
+TARGET_LEAKAGE_FEATURES = {
+    "median_income",
+    "regional_monthly_rent_class_b",
+    "regional_rent_per_m2_class_b",
+    "rent_to_income",
+    "rental_index_a",
+    "rental_index_b",
+    "rental_index_c",
+    "rental_index_d",
+    "rental_index_e",
+    "rental_index_all_classes",
+    "rent_per_m2_growth",
+}
 
 
 def clean_district_name(value: object) -> str | None:
@@ -417,8 +429,18 @@ def make_preprocessor(features: list[str], data: pd.DataFrame) -> ColumnTransfor
     )
 
 
+def validate_model_features(features: list[str]) -> None:
+    leaking = sorted(set(features).intersection(TARGET_LEAKAGE_FEATURES))
+    if leaking:
+        raise ValueError(
+            "MODEL_FEATURES includes target-construction or rent-indicator columns: "
+            + ", ".join(leaking)
+        )
+
+
 def evaluate_models(model_data: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
     features = MODEL_FEATURES
+    validate_model_features(features)
     model_data = model_data.dropna(subset=["rent_to_income"]).copy()
     X = model_data[features]
     y = model_data["rent_to_income"]
@@ -570,6 +592,7 @@ def build_future_panel(panel: pd.DataFrame, years: list[int]) -> pd.DataFrame:
 def predict_future_pressure(panel: pd.DataFrame, output_dir: Path, forecast_years: list[int]) -> pd.DataFrame:
     history = panel.dropna(subset=["rent_to_income"]).copy()
     future = build_future_panel(panel, forecast_years)
+    validate_model_features(MODEL_FEATURES)
 
     final_model = Pipeline(
         [
@@ -832,10 +855,12 @@ def write_summary(panel: pd.DataFrame, metrics: pd.DataFrame, future: pd.DataFra
         "The model trains on observed 2022-2025 district-year data. Future explanatory variables",
         "for 2026-2028 are projected using simple linear trends by district or by region.",
         "The final Linear Regression model then predicts future rent-to-income pressure.",
+        "Target-construction fields are excluded from the model features: district median income,",
+        "regional Class B rent, regional rent per m2, and rental-index indicators.",
         "",
         "## Data Limitation",
         "District-level private rent is not directly observed. The code uses regional rent as a proxy,",
-        "so within-region differences mainly come from district income, population, housing supply,",
+        "so within-region differences mainly come from population, housing supply,",
         "public housing share, and transport variables. Future projections are scenario-style forecasts,",
         "not official forecasts.",
     ]
